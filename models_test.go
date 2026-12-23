@@ -518,3 +518,64 @@ func TestNow(t *testing.T) {
 		t.Errorf("Now().Year() = %v, want %v", now.Year(), currentTime.Year())
 	}
 }
+
+func TestDate_ZeroValue(t *testing.T) {
+	var zero Date
+
+	steps := []struct {
+		name string
+		step func(Date) Date
+	}{
+		{"NextDay", Date.NextDay},
+		{"PreviousDay", Date.PreviousDay},
+		{"NextWeek", Date.NextWeek},
+		{"PreviousWeek", Date.PreviousWeek},
+	}
+	for _, tt := range steps {
+		if got := tt.step(zero); got != zero {
+			t.Errorf("%s() of the zero Date = %016b, want zero", tt.name, got)
+		}
+	}
+
+	if got := zero.Time(); !got.IsZero() {
+		t.Errorf("Time() of the zero Date = %v, want the zero time", got)
+	}
+	if zero.IsFuture() {
+		t.Error("the zero Date must not be in the future")
+	}
+	if zero >= minimumDate {
+		t.Error("the zero Date must be earlier than any real date")
+	}
+}
+
+// TestDate_NavigationWholeRange compares navigation from every supported date with the time package.
+func TestDate_NavigationWholeRange(t *testing.T) {
+	first, last := minimumDate.Time(), maximumDate.Time()
+	expected := func(moment time.Time, days int) string {
+		moment = moment.AddDate(0, 0, days)
+		if moment.Before(first) {
+			moment = first
+		}
+		if moment.After(last) {
+			moment = last
+		}
+		return moment.Format(postgreSQLFormat)
+	}
+
+	for moment := first; !moment.After(last); moment = moment.AddDate(0, 0, 1) {
+		date := NewDateFromTime(moment)
+		if !date.Time().Equal(moment) {
+			t.Fatalf("%v.Time() = %v, want %v", date, date.Time(), moment)
+		}
+		for days, got := range map[int]Date{
+			1:  date.NextDay(),
+			-1: date.PreviousDay(),
+			7:  date.NextWeek(),
+			-7: date.PreviousWeek(),
+		} {
+			if want := expected(moment, days); got.String() != want {
+				t.Fatalf("%v moved by %d days = %v, want %v", date, days, got, want)
+			}
+		}
+	}
+}

@@ -160,6 +160,20 @@ nextWeek := date.NextWeek()
 lastWeek := date.PreviousWeek()
 ```
 
+#### Zero Value
+
+The zero `Date` means "no date", like `NULL` in a database. It is what `Parse` returns together with an error.
+
+```go
+var date bublyk.Date
+
+date.IsSet()         // false
+date.String()        // "null", same for Format and DMYWithDots
+date.Time().IsZero() // true
+date.NextDay()       // still the zero value, same for the other navigation methods
+date < bublyk.NewDate(2000, 1, 1) // true: earlier than any real date
+```
+
 #### Formatting
 
 ```go
@@ -181,7 +195,7 @@ european := date.DMYWithDots() // "25.12.2024"
 date := bublyk.NewDate(2024, 12, 25)
 
 // Convert to time.Time
-t := date.Time() // time.Time in UTC
+t := date.Time() // time.Time, midnight UTC
 ```
 
 ## Use Cases

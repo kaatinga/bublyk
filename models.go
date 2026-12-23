@@ -43,6 +43,13 @@ func CurrentMonth() Date {
 }
 
 // Date represents a calendar date starting 2000 year and finishing the year 2127.
+//
+// The zero value is not a date but means "no date", like NULL in a database: IsSet returns false, String, Format and
+// DMYWithDots return "null", Time returns the zero time.Time, and the navigation methods return the zero value again.
+// It compares as earlier than any real date. NewDate, NewDateFromTime and Now never return it.
+//
+// Navigation never leaves the supported range: a step that would go past 2000-01-01 or 2127-12-31 returns that
+// boundary date.
 type Date uint16
 
 func (thisDate Date) Year() uint16 {
@@ -234,32 +241,52 @@ func daysInMonth(year uint16, month byte) byte {
 	}
 }
 
+// Time returns the date as midnight UTC. For the zero Date it returns the zero time.Time, so that IsZero is true.
 func (thisDate Date) Time() time.Time {
+	if !thisDate.IsSet() {
+		return time.Time{}
+	}
 	return makeTime(thisDate.Year(), thisDate.Month(), thisDate.Day())
 }
 
+// NextDay returns the following day, but not later than 2127-12-31. The zero Date stays zero.
 func (thisDate Date) NextDay() Date {
+	if !thisDate.IsSet() {
+		return thisDate
+	}
 	if thisDate.Day() > 27 {
 		return NewDateFromTime(thisDate.Time().AddDate(0, 0, 1))
 	}
 	return thisDate&^dayMask | (thisDate&dayMask + 1)
 }
 
+// PreviousDay returns the preceding day, but not earlier than 2000-01-01. The zero Date stays zero.
 func (thisDate Date) PreviousDay() Date {
+	if !thisDate.IsSet() {
+		return thisDate
+	}
 	if thisDate.Day() == 1 {
 		return NewDateFromTime(thisDate.Time().AddDate(0, 0, -1))
 	}
 	return thisDate&^dayMask | (thisDate&dayMask - 1)
 }
 
+// NextWeek returns the date seven days later, but not later than 2127-12-31. The zero Date stays zero.
 func (thisDate Date) NextWeek() Date {
+	if !thisDate.IsSet() {
+		return thisDate
+	}
 	if thisDate.Day() > 21 {
 		return NewDateFromTime(thisDate.Time().AddDate(0, 0, 7))
 	}
 	return thisDate&^dayMask | (thisDate&dayMask + 7)
 }
 
+// PreviousWeek returns the date seven days earlier, but not earlier than 2000-01-01. The zero Date stays zero.
 func (thisDate Date) PreviousWeek() Date {
+	if !thisDate.IsSet() {
+		return thisDate
+	}
 	if thisDate.Day() < 8 {
 		return NewDateFromTime(thisDate.Time().AddDate(0, 0, -7))
 	}

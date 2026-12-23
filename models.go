@@ -49,7 +49,8 @@ func CurrentMonth() Date {
 // It compares as earlier than any real date. NewDate, NewDateFromTime and Now never return it.
 //
 // Navigation never leaves the supported range: a step that would go past 2000-01-01 or 2127-12-31 returns that
-// boundary date.
+// boundary date. A loop with the condition date <= end therefore never finishes if end is 2127-12-31; leave it
+// explicitly once date == end.
 type Date uint16
 
 func (thisDate Date) Year() uint16 {
@@ -250,6 +251,7 @@ func (thisDate Date) Time() time.Time {
 }
 
 // NextDay returns the following day, but not later than 2127-12-31. The zero Date stays zero.
+// Because 2127-12-31 returns itself, a loop up to that date needs an explicit exit.
 func (thisDate Date) NextDay() Date {
 	if !thisDate.IsSet() {
 		return thisDate

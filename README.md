@@ -160,6 +160,8 @@ nextWeek := date.NextWeek()
 lastWeek := date.PreviousWeek()
 ```
 
+Navigation stops at the range boundaries: `NextDay` of 2127-12-31 is 2127-12-31, and `PreviousDay` of 2000-01-01 is 2000-01-01. See [Date Ranges and Filtering](#date-ranges-and-filtering) for loops that reach a boundary.
+
 #### Zero Value
 
 The zero `Date` means "no date", like `NULL` in a database. It is what `Parse` returns together with an error.
@@ -219,8 +221,14 @@ endDate := bublyk.NewDate(2024, 12, 31)
 
 for date := startDate; date <= endDate; date = date.NextDay() {
 	// Process each day of 2024
+
+	if date == endDate {
+		break
+	}
 }
 ```
+
+The explicit `break` matters when `endDate` may be 2127-12-31, for example when it comes from user input. `NextDay` and `NextWeek` return that last supported date again instead of moving past it, so `date <= endDate` alone would stay true forever. `PreviousDay` and `PreviousWeek` stop at 2000-01-01 in the same way. Check `IsSet` first if `startDate` may be the zero value, because navigation never leaves it.
 
 ### Business Logic
 

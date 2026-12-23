@@ -226,6 +226,9 @@ func TestParse(t *testing.T) {
 		{"XXXX-12-15", Date(0), true},                // Invalid year characters
 		{"2127-12-32", maximumDate, false},           // Normalizes past maximum, clamped
 		{"2000-01-00", minimumDate, false},           // Normalizes below minimum, clamped
+		{"20 4-01-01", Date(0), true},                // Space instead of a digit in the year
+		{"202!-0)-0(", Date(0), true},                // Punctuation sharing the low bits with digits
+		{"2024-0 -1 ", Date(0), true},                // Spaces instead of digits in month and day
 	}
 	for _, tt := range tests {
 		t.Run(tt.formattedDate, func(t *testing.T) {

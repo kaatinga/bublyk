@@ -579,3 +579,31 @@ func TestDate_NavigationWholeRange(t *testing.T) {
 		}
 	}
 }
+
+func TestNewDateFromTime_UsesUTC(t *testing.T) {
+	east := time.FixedZone("UTC+14", 14*60*60)
+	west := time.FixedZone("UTC-12", -12*60*60)
+	tests := []struct {
+		name   string
+		moment time.Time
+		want   Date
+	}{
+		{"UTC", time.Date(2024, 1, 1, 23, 59, 59, 0, time.UTC), NewDate(2024, 1, 1)},
+		{"East, UTC date is the day before", time.Date(2024, 1, 1, 5, 0, 0, 0, east), NewDate(2023, 12, 31)},
+		{"East, same UTC date", time.Date(2024, 1, 1, 14, 0, 0, 0, east), NewDate(2024, 1, 1)},
+		{"West, UTC date is the day after", time.Date(2024, 2, 28, 12, 0, 0, 0, west), NewDate(2024, 2, 29)},
+		{"West, same UTC date", time.Date(2024, 2, 28, 11, 0, 0, 0, west), NewDate(2024, 2, 28)},
+		{"UTC year before the range", time.Date(2000, 1, 1, 5, 0, 0, 0, east), minimumDate},
+		{"UTC year enters the range", time.Date(1999, 12, 31, 12, 0, 0, 0, west), minimumDate},
+		{"UTC year after the range", time.Date(2127, 12, 31, 12, 0, 0, 0, west), maximumDate},
+		{"UTC year still in the range", time.Date(2128, 1, 1, 5, 0, 0, 0, east), maximumDate},
+		{"Zero time", time.Time{}, minimumDate},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := NewDateFromTime(tt.moment); got != tt.want {
+				t.Errorf("NewDateFromTime(%v) = %v, want %v", tt.moment, got, tt.want)
+			}
+		})
+	}
+}

@@ -34,7 +34,7 @@ const (
 )
 
 func Now() Date {
-	return NewDateFromTime(time.Now().UTC())
+	return NewDateFromTime(time.Now())
 }
 
 func CurrentMonth() Date {
@@ -320,16 +320,19 @@ func makeTime(year uint16, month, day byte) time.Time {
 	return time.Date(int(year), time.Month(month), int(day), 0, 0, 0, 0, time.UTC)
 }
 
-// NewDateFromTime create new date using time.Time model.
+// NewDateFromTime returns the UTC calendar date of the moment t, whatever location t has: 2024-01-01 05:00 at UTC+14
+// gives 2023-12-31. To keep the date shown in the location of t, use NewDate with the result of t.Date.
+//
+// Moments outside the supported range, including the zero time.Time, are clamped to its boundaries.
 func NewDateFromTime(t time.Time) Date {
-	year := t.Year()
+	year, month, day := t.UTC().Date()
 	if year < 2000 {
 		return minimumDate
 	}
 	if year > 2127 {
 		return maximumDate
 	}
-	return composeDate(uint16(year), byte(t.Month()), byte(t.Day()))
+	return composeDate(uint16(year), byte(month), byte(day)) // #nosec G115 -- year is within 2000-2127 here
 }
 
 func composeDate(year uint16, month, day byte) Date {

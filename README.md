@@ -85,10 +85,21 @@ normalized := bublyk.NewDate(2024, 13, 1) // Becomes 2025-01-01
 ```
 
 #### `NewDateFromTime(t time.Time) Date`
-Converts a `time.Time` to a `Date`.
+Converts a `time.Time` to its calendar date in UTC, whatever location the time has.
 
 ```go
-date := bublyk.NewDateFromTime(time.Now())
+date := bublyk.NewDateFromTime(time.Now()) // same as bublyk.Now()
+
+kiritimati := time.FixedZone("UTC+14", 14*60*60)
+t := time.Date(2024, 1, 1, 5, 0, 0, 0, kiritimati)
+bublyk.NewDateFromTime(t) // 2023-12-31, because it is still 15:00 of that day in UTC
+```
+
+To keep the date as shown in the time's own location, pass its parts to `NewDate`:
+
+```go
+year, month, day := t.Date()
+bublyk.NewDate(uint16(year), byte(month), byte(day)) // 2024-01-01
 ```
 
 #### `CurrentMonth() Date`

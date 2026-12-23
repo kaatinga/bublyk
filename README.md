@@ -18,12 +18,13 @@ A lightweight, memory-efficient Go package for working with dates without time c
 ### Developer Experience
 - **Direct comparisons** - Use standard operators (`>`, `<`, `==`, `>=`, `<=`)
 - **No boilerplate** - Clean, intuitive API
-- **Automatic normalization** - Invalid dates are automatically corrected
+- **Automatic normalization** - `NewDate` corrects invalid dates
+- **Strict parsing** - `Parse` rejects impossible and out-of-range dates
 - **100% test coverage** - Thoroughly tested and reliable
 
 ### Date Range
 - **Supported range**: January 1, 2000 to December 31, 2127
-- Dates outside this range are clamped to boundaries
+- `NewDate`, `NewDateFromTime` and navigation clamp dates outside this range to its boundaries
 - Optimized for modern applications
 
 ## Installation
@@ -98,7 +99,7 @@ monthStart := bublyk.CurrentMonth() // e.g., 2025-11-01
 ```
 
 #### `Parse(formattedDate string) (Date, error)`
-Parses a date string in `YYYY-MM-DD` format.
+Parses a date string in `YYYY-MM-DD` format. Unlike `NewDate`, it does not normalize or clamp: impossible dates (`2024-02-30`) and dates outside the supported range (`1999-12-31`) are rejected. Every error matches `bublyk.ErrIncorrectFormat` with `errors.Is`.
 
 ```go
 date, err := bublyk.Parse("2024-12-25")
@@ -241,7 +242,7 @@ Bits: [15-9: Year offset] [8-5: Month] [4-0: Day]
 
 ### Date Normalization
 
-Invalid dates are automatically normalized using Go's `time` package:
+`NewDate` normalizes invalid dates using Go's `time` package:
 
 ```go
 bublyk.NewDate(2024, 2, 30)  // → 2024-03-01

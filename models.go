@@ -2,13 +2,26 @@ package bublyk
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	faststrconv "github.com/kaatinga/strconv"
 )
 
-// ErrIncorrectFormat is returned by Parse when the input does not match the YYYY-MM-DD format.
+// ErrIncorrectFormat is matched, using errors.Is, by every error that Parse returns: the input does not have
+// the YYYY-MM-DD format, is not a real calendar date, or is outside the supported range.
 var ErrIncorrectFormat = errors.New("incorrect date format")
+
+// Declared once so that rejecting a date does not allocate.
+var (
+	errYearNotNumber  = fmt.Errorf("%w: year: %w", ErrIncorrectFormat, faststrconv.ErrNotUint16)
+	errMonthNotNumber = fmt.Errorf("%w: month: %w", ErrIncorrectFormat, faststrconv.ErrNotByte)
+	errDayNotNumber   = fmt.Errorf("%w: day: %w", ErrIncorrectFormat, faststrconv.ErrNotByte)
+
+	errYearOutOfRange  = fmt.Errorf("%w: year must be between 2000 and 2127", ErrIncorrectFormat)
+	errMonthOutOfRange = fmt.Errorf("%w: month must be between 1 and 12", ErrIncorrectFormat)
+	errDayOutOfRange   = fmt.Errorf("%w: no such day in the month", ErrIncorrectFormat)
+)
 
 const (
 	monthMask = 0b0000000111100000
@@ -164,6 +177,10 @@ func (thisDate Date) Format(layout string) string {
 	}
 }
 
+// Parse converts a string in the YYYY-MM-DD format to a Date.
+//
+// Unlike NewDate, Parse neither normalizes nor clamps: a date that does not exist, such as 2024-02-30, or that is
+// outside the range from 2000-01-01 to 2127-12-31 is an error. Every returned error matches ErrIncorrectFormat.
 func Parse(formattedDate string) (Date, error) {
 	if len(formattedDate) != len(postgreSQLFormat) {
 		return 0, ErrIncorrectFormat
@@ -174,22 +191,47 @@ func Parse(formattedDate string) (Date, error) {
 
 	year, err := faststrconv.GetUint16(formattedDate[0:4])
 	if err != nil {
-		return 0, err
+		return 0, errYearNotNumber
 	}
 
 	var month byte
 	month, err = faststrconv.GetByte(formattedDate[5:7])
 	if err != nil {
-		return 0, err
+		return 0, errMonthNotNumber
 	}
 
 	var day byte
 	day, err = faststrconv.GetByte(formattedDate[8:10])
 	if err != nil {
-		return 0, err
+		return 0, errDayNotNumber
 	}
 
-	return NewDate(year, month, day), nil
+	if year < 2000 || year > 2127 {
+		return 0, errYearOutOfRange
+	}
+	if month == 0 || month > 12 {
+		return 0, errMonthOutOfRange
+	}
+	if day == 0 || day > daysInMonth(year, month) {
+		return 0, errDayOutOfRange
+	}
+
+	return composeDate(year, month, day), nil
+}
+
+// daysInMonth returns the number of days in the month, which must be between 1 and 12.
+func daysInMonth(year uint16, month byte) byte {
+	switch month {
+	case 2:
+		if year%4 == 0 && (year%100 != 0 || year%400 == 0) {
+			return 29
+		}
+		return 28
+	case 4, 6, 9, 11:
+		return 30
+	default:
+		return 31
+	}
 }
 
 func (thisDate Date) Time() time.Time {

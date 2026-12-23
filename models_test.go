@@ -1,9 +1,12 @@
 package bublyk
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 	"time"
+
+	faststrconv "github.com/kaatinga/strconv"
 )
 
 func TestNewDate(t *testing.T) {
@@ -213,22 +216,30 @@ func TestParse(t *testing.T) {
 		{"2127-12-31", maximumDate, false},
 		{"2024-02-29", NewDate(2024, 2, 29), false},
 		{"invalid", Date(0), true},
-		{"2021-13-01", NewDate(2022, 1, 1), false},   // Month 13 normalizes to next year
-		{"2021-12-32", NewDate(2022, 1, 1), false},   // Day 32 normalizes to next month
-		{"21-12-01", Date(0), true},                  // Wrong format
-		{"2021/12/01", Date(0), true},                // Wrong separators
-		{"", Date(0), true},                          // Empty string
-		{"2021-1-1", Date(0), true},                  // Missing leading zeros
-		{"2021-00-15", NewDate(2020, 12, 15), false}, // Month 0 normalizes
-		{"2021-06-00", NewDate(2021, 5, 31), false},  // Day 0 normalizes
-		{"2021-XX-15", Date(0), true},                // Invalid month characters
-		{"2021-12-XX", Date(0), true},                // Invalid day characters
-		{"XXXX-12-15", Date(0), true},                // Invalid year characters
-		{"2127-12-32", maximumDate, false},           // Normalizes past maximum, clamped
-		{"2000-01-00", minimumDate, false},           // Normalizes below minimum, clamped
-		{"20 4-01-01", Date(0), true},                // Space instead of a digit in the year
-		{"202!-0)-0(", Date(0), true},                // Punctuation sharing the low bits with digits
-		{"2024-0 -1 ", Date(0), true},                // Spaces instead of digits in month and day
+		{"2021-13-01", Date(0), true}, // Month 13
+		{"2021-12-32", Date(0), true}, // Day 32
+		{"21-12-01", Date(0), true},   // Wrong format
+		{"2021/12/01", Date(0), true}, // Wrong separators
+		{"", Date(0), true},           // Empty string
+		{"2021-1-1", Date(0), true},   // Missing leading zeros
+		{"2021-00-15", Date(0), true}, // Month 0
+		{"2021-06-00", Date(0), true}, // Day 0
+		{"2021-XX-15", Date(0), true}, // Invalid month characters
+		{"2021-12-XX", Date(0), true}, // Invalid day characters
+		{"XXXX-12-15", Date(0), true}, // Invalid year characters
+		{"2127-12-32", Date(0), true}, // Day after the maximum date
+		{"2000-01-00", Date(0), true}, // Day before the minimum date
+		{"20 4-01-01", Date(0), true}, // Space instead of a digit in the year
+		{"202!-0)-0(", Date(0), true}, // Punctuation sharing the low bits with digits
+		{"2024-0 -1 ", Date(0), true}, // Spaces instead of digits in month and day
+		{"0000-00-00", Date(0), true}, // Zero date of some databases
+		{"1999-12-31", Date(0), true}, // Before the supported range
+		{"2128-01-01", Date(0), true}, // After the supported range
+		{"2200-01-01", Date(0), true}, // After the supported range
+		{"2024-02-30", Date(0), true}, // Impossible in any year
+		{"2023-02-29", Date(0), true}, // Not a leap year
+		{"2100-02-29", Date(0), true}, // Century that is not a leap year
+		{"2024-04-31", Date(0), true}, // 30-day month
 	}
 	for _, tt := range tests {
 		t.Run(tt.formattedDate, func(t *testing.T) {
@@ -237,10 +248,41 @@ func TestParse(t *testing.T) {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
-			if !tt.wantErr && got != tt.want {
+			if tt.wantErr && !errors.Is(err, ErrIncorrectFormat) {
+				t.Errorf("Parse() error = %v does not match ErrIncorrectFormat", err)
+			}
+			if got != tt.want {
 				t.Errorf("Parse() got = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestParse_KeepsConversionError(t *testing.T) {
+	_, err := Parse("abcd-01-01")
+	if !errors.Is(err, faststrconv.ErrNotUint16) {
+		t.Errorf("Parse() error = %v does not match ErrNotUint16", err)
+	}
+}
+
+// TestParse_AgainstTimePackage checks every year, month and day combination that fits the format near the range.
+func TestParse_AgainstTimePackage(t *testing.T) {
+	for year := 1998; year <= 2129; year++ {
+		for month := 0; month <= 13; month++ {
+			for day := 0; day <= 32; day++ {
+				input := fmt.Sprintf("%04d-%02d-%02d", year, month, day)
+				_, timeErr := time.Parse(postgreSQLFormat, input)
+				valid := timeErr == nil && year >= 2000 && year <= 2127
+
+				got, err := Parse(input)
+				if (err == nil) != valid {
+					t.Fatalf("Parse(%q) error = %v, want valid = %v", input, err, valid)
+				}
+				if valid && got.String() != input {
+					t.Fatalf("Parse(%q) = %v", input, got)
+				}
+			}
+		}
 	}
 }
 
